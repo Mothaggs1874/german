@@ -27,6 +27,12 @@ using ShapeCompression = std::vector<std::array<std::array<unsigned int, 14>, 14
 
 using Byte = std::uint8_t;
 
+struct Successor {
+    Shape shape;
+    Mask mask;
+    bool leader_won;
+};
+
 
 std::vector<Shape> shape_decompression(unsigned int n) {
     //index \mapsto tuple
@@ -192,7 +198,7 @@ Mask remove_cards(Mask mask, unsigned int pos1, unsigned int pos2) {
 }
 
 
-Shape update_shape(Shape& update, unsigned int leader_suit, unsigned int follower_suit, Mask& mask) {
+void update_state(Shape& update, unsigned int leader_suit, unsigned int follower_suit, Mask& mask) {
     --update[leader_suit];
     --update[follower_suit];
     
@@ -221,29 +227,132 @@ Shape update_shape(Shape& update, unsigned int leader_suit, unsigned int followe
         unsigned int one_block = ( (1u << (update[1] + update[2] + update[3]) ) - 1) & mask;
         unsigned int two_block = ( (1u << (update[2] + update[3]) ) - 1) & mask;
         unsigned int three_block = ( (1u << update[3]) - 1) & mask;
+        mask = mask ^ one_block;
         one_block = (one_block ^ two_block) >> update[2];
         two_block = (two_block ^ three_block) << update[1];
-        mask = two_block | one_block | three_block;
+        mask = mask | two_block | one_block | three_block;
         std::swap(update[1], update[2]);
     }
-
-    return update;
 
 }
 
 
-int nothing() {
-    return 0;
+Successor get_successor_state(Mask ownership_mask, Shape shape, Mask leader_card, Mask follower_card, 
+    const std::array<Mask, 4>& suit_masks) {
+
+    Successor successor;
+    unsigned int leader_suit = 0;
+    unsigned int follower_suit = 0;
+
+    for(unsigned int i = 0; i < 4; ++i){
+        if(suit_masks[i] & leader_card){
+            leader_suit = i;
+        }
+
+        if(suit_masks[i] & follower_card){
+            follower_suit = i;
+        }
+    }
+
+    successor.leader_won = leader_wins(leader_card, follower_card, suit_masks[leader_suit], suit_masks[0]);
+
+    Mask new_mask = remove_cards(ownership_mask, std::countr_zero(leader_card), std::countr_zero(follower_card));
+    update_state(shape, leader_suit, follower_suit, new_mask);
+
+    unsigned int remaining = shape[0] + shape[1] + shape[2] + shape[3];
+
+    successor.mask = successor.leader_won ? new_mask : (~new_mask & ((1u << remaining) - 1u));
+    successor.shape = shape;
+
+    return successor;
+
+}
+
+
+Byte get_tricks(const std::vector<Byte>& layer, State j) {
+    return j % 2 ? layer[j / 2] >> 4 : layer[j / 2] & 0xF;
+}
+
+
+void set_tricks(std::vector<Byte>& layer, State j, Byte value) {
+    if(j % 2) {
+        layer[j / 2] &= 0xF;
+        layer[j / 2] |= (value << 4);
+    }
+    else {
+        layer[j / 2] &= 0xF0;
+        layer[j / 2] |= value;
+    }
+}
+
+
+State compress_state(
+    Mask mask,
+    const Shape& shape,
+    const ShapeCompression& shape_table,
+    const std::vector<Mask>& mask_table,
+    unsigned int num_masks
+) {
+    unsigned int mask_index = mask_table[mask];
+    unsigned int shape_index = shape_table[shape[0]][shape[1]][shape[2]];
+
+    return num_masks * shape_index + mask_index;
+}
+
+
+std::pair<Mask, Shape> decompress_state(
+    State j,
+    const std::vector<Shape>& shape_table,
+    const std::vector<Mask>& mask_table) {
+    
+    return {mask_table[j % mask_table.size()], shape_table[j / mask_table.size()]};
+
+}
+
+
+Mask get_follower_mask(Mask mask, const Shape& shape) {
+    unsigned int remaining = shape[0] + shape[1] + shape[2] + shape[3];
+    return (~mask & ((1u << remaining) - 1u));
 }
 
 
 
 std::vector<std::vector<Byte>> solve(){
-    std::vector<std::vector<Byte>> tricks();
+    std::vector<std::vector<Byte>> tricks;
     const std::vector<std::vector<Mask>> ownership_mask_decompression_vector= ownership_mask_decompression_all();
     const std::vector<std::vector<Mask>> ownership_mask_compression_vector= ownership_mask_compression_all(ownership_mask_decompression_vector);
     const std::vector<std::vector<Shape>> shape_decompression_vector = all_shape_decompression();
     const std::vector<ShapeCompression> shape_compression_vector = all_shape_compression(shape_decompression_vector);
+
+    //ignore for now
+    for(unsigned int i = 0; i <= 13; ++i) {
+        std::vector<Byte> layer( (ownership_mask_decompression_vector[i].size() * shape_decompression_vector[i].size()) / 2 + 
+        ( (ownership_mask_decompression_vector[i].size() * shape_decompression_vector[i].size() % 2 ) ), 0);
+        tricks.push_back(layer);
+    }
+
+    // base cases.
+
+    for(unsigned int i = 0; i < tricks[1].size(); ++i) {
+        std::pair<Mask, Shape> decompressed_index = decompress_state(shape_decompression_vector[1], ownership_mask_decompression_vector[1], i);
+        std::array<Mask, 4> suit_masks = get_suit_masks(decompressed_index[1]);
+
+        for(unsigned int j = 0; j < 4; ++j) {
+            unsigned int leader_moves = suit_masks[i] & decompressed_index[0];
+            
+            for(unsigned int k = 0; k < 32; ++k) {
+                if( (1u << k) & leader_moves){
+                    unsigned int follower_moves = get_follower_moves(suit_masks[i], get_follower_mask(decompressed_index[0], decompressed_index[1]));
+                    
+                    for(unsigned int l = 0; l < 32; ++l) {
+                        if( (1u << l) & follower_moves) {
+                            return 0;
+                        }
+                    }
+                }
+            }
+        }
+    }
 
 
 }
