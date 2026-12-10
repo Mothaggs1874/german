@@ -232,6 +232,10 @@ Shape update_shape(Shape& update, unsigned int leader_suit, unsigned int followe
 }
 
 
+int nothing() {
+    return 0;
+}
+
 
 
 std::vector<std::vector<Byte>> solve(){
