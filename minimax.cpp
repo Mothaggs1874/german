@@ -1,0 +1,255 @@
+/*
+the plan. to represent a state. (a, b, c, d) (relative rank card mask) * 4. the first will be the trump by convention
+and then the rest will be in order of most amount of cards of a suit first. so b >= c >= d. the 1 in the mask will be the
+leader by convention. then compress each one. the amount of tuples with a + b +c+d = n and the order of b,c,d as above 
+is a lot smaller than 2 ^ amount. so compress and similarly compress.
+
+
+*/
+#include <vector>
+#include <array>
+#include <cstdint>
+#include <limits>
+#include <iostream>
+#include <bit>
+#include <utility>
+
+
+static_assert(std::numeric_limits<unsigned int>::digits == 32, "unsigned int must be 32 bits");
+using State = std::uint32_t;
+using Mask = std::uint32_t;
+using Shape = std::array<unsigned int, 4>; 
+// shape is the tuple (a,b,c,d) which will tell us where to split. 
+//b >= c >= d
+
+using ShapeCompression = std::vector<std::array<std::array<unsigned int, 14>, 14>>;
+// this has a mapping (a,b,c) \mapsto index. opposite of std::vector<Shape> which maps index to tuple (a,b,c,d)/Shape.
+
+using Byte = std::uint8_t;
+
+
+std::vector<Shape> shape_decompression(unsigned int n) {
+    //index \mapsto tuple
+    std::vector<Shape> solutions;
+
+    for (unsigned int a = 0; a <= 13; ++a) {
+		
+        for (unsigned int b = 0; b <= 13; ++b) {
+			
+            for (unsigned int c = 0; c <= b; ++c) {
+				
+				unsigned int d = n - a - b - c;
+				if(d <= 13 && c >= d && (a + b + c) <= n) {
+					Shape solution = {a, b, c, d};
+					solutions.push_back(solution);
+                }
+            }
+        }
+    }
+
+    return solutions;
+}
+
+
+ShapeCompression shape_compression(const std::vector<Shape>& shapes) {
+    // tuple \mapsto index
+    ShapeCompression compression(14);
+
+    // Mark invalid tuples.
+    for (auto& plane : compression) {
+        for (auto& row : plane) {
+            row.fill(std::numeric_limits<unsigned int>::max());
+        }
+    }
+
+    for (unsigned int i = 0; i < shapes.size(); ++i) {
+        unsigned int a = shapes[i][0];
+        unsigned int b = shapes[i][1];
+        unsigned int c = shapes[i][2];
+
+        compression[a][b][c] = i;
+    }
+
+    return compression;
+}
+
+
+std::vector<std::vector<Shape>> all_shape_decompression() {
+    std::vector<std::vector<Shape>> v(14);
+
+    for (unsigned int i = 0; i <= 13; ++i) {
+        v[i] = shape_decompression(2 * i);
+    }
+
+    return v;
+}
+
+
+std::vector<ShapeCompression> all_shape_compression(const std::vector<std::vector<Shape>>& decompressed) {
+	std::vector<ShapeCompression> v(14);
+	
+	for (unsigned int i = 0; i <= 13; ++i) {
+		v[i] = shape_compression(decompressed[i]);
+	}
+	
+	return v;
+}
+
+
+std::vector<Mask> ownership_mask_decompression(unsigned int n) {
+    std::vector<Mask> masks;
+
+    for (Mask m = 0; m < (1u << (2 * n)); ++m) {
+        if (std::popcount(m) == n) {
+            masks.push_back(m);
+        }
+    }
+
+    return masks;
+}
+
+
+std::vector<Mask> ownership_mask_compression(const std::vector<Mask>& masks) {
+    std::vector<Mask> reverse_masks(masks.back() + 1, std::numeric_limits<Mask>::max());
+
+    for(unsigned int i = 0; i < masks.size(); ++i){
+        reverse_masks[masks[i]] = i;
+    }
+
+    return reverse_masks;
+}
+
+
+std::vector<std::vector<Mask>> ownership_mask_decompression_all() {
+    std::vector<std::vector<Mask>> v(14);
+
+    for(unsigned int i = 0; i <= 13; ++i) {
+        v[i] = ownership_mask_decompression(i);
+    }
+    
+    return v;
+
+}
+
+
+std::vector<std::vector<Mask>> ownership_mask_compression_all(const std::vector<std::vector<Mask>>& decompressed) {
+    std::vector<std::vector<Mask>> v(14);
+
+    for(unsigned int i = 0; i <= 13; ++i) {
+        v[i] = ownership_mask_compression(decompressed[i]);
+    }
+
+    return v;
+}
+
+
+std::array<Mask, 4> get_suit_masks(const Shape& shape) {
+    std::array<Mask, 4> suit_masks;
+
+    suit_masks[0] = ( (1u << shape[0]) - 1u) << (shape[1] + shape[2] + shape[3]);
+    suit_masks[1] = ( (1u << shape[1]) - 1u) << (shape[2] + shape[3]);
+    suit_masks[2] = ( (1u << shape[2]) - 1u) << (shape[3]);
+    suit_masks[3] = ( (1u << shape[3]) - 1u);
+
+    return suit_masks;
+
+}
+
+
+Mask get_follower_moves(Mask suit_mask, Mask follower_mask) {
+    return suit_mask & follower_mask? suit_mask & follower_mask : follower_mask;
+}
+
+
+bool leader_wins(Mask leader_card, Mask follower_card, Mask led_suit_mask, Mask trump_mask) {
+    if(led_suit_mask & follower_card) {
+        if(follower_card > leader_card) {
+            return false;
+        }
+        return true;
+    }
+
+    if(follower_card & trump_mask) {
+        return false;
+    }
+    return true;
+}
+
+
+Mask remove_cards(Mask mask, unsigned int pos1, unsigned int pos2) {
+    if (pos1 > pos2) {
+        std::swap(pos1, pos2);
+    }
+
+    Mask start = mask & ((1u << pos1) - 1u);
+
+    Mask middle = mask & ((1u << pos2) - 1u)
+                       & ~((1u << (pos1 + 1)) - 1u);
+
+    Mask end = mask & ~((1u << (pos2 + 1)) - 1u);
+
+    return start | (middle >> 1) | (end >> 2);
+}
+
+
+Shape update_shape(Shape& update, unsigned int leader_suit, unsigned int follower_suit, Mask& mask) {
+    --update[leader_suit];
+    --update[follower_suit];
+    
+    if(update[1] < update[2]) {
+        unsigned int one_block = ( (1u << (update[1] + update[2] + update[3]) ) - 1) & mask;
+        unsigned int two_block = ( (1u << (update[2] + update[3]) ) - 1) & mask;
+        unsigned int three_block = ( (1u << update[3]) - 1) & mask;
+        mask = mask ^ one_block;
+        one_block = (one_block ^ two_block) >> update[2];
+        two_block = (two_block ^ three_block) << update[1];
+        mask = mask | two_block | one_block | three_block;
+        std::swap(update[1], update[2]);
+    }
+
+    if(update[2] < update[3]) {
+        unsigned int two_block = ( (1u << (update[2] + update[3]) ) - 1) & mask;
+        unsigned int three_block = ( (1u << update[3]) - 1) & mask;
+        mask = mask ^ two_block;
+        two_block = (two_block ^ three_block) >> update[3];
+        three_block <<= update[2];
+        mask = mask | three_block | two_block;
+        std::swap(update[2], update[3]);
+    }
+
+    if(update[1] < update[2]) {
+        unsigned int one_block = ( (1u << (update[1] + update[2] + update[3]) ) - 1) & mask;
+        unsigned int two_block = ( (1u << (update[2] + update[3]) ) - 1) & mask;
+        unsigned int three_block = ( (1u << update[3]) - 1) & mask;
+        one_block = (one_block ^ two_block) >> update[2];
+        two_block = (two_block ^ three_block) << update[1];
+        mask = two_block | one_block | three_block;
+        std::swap(update[1], update[2]);
+    }
+
+    return update;
+
+}
+
+
+
+
+std::vector<std::vector<Byte>> solve(){
+    std::vector<std::vector<Byte>> tricks();
+    const std::vector<std::vector<Mask>> ownership_mask_decompression_vector= ownership_mask_decompression_all();
+    const std::vector<std::vector<Mask>> ownership_mask_compression_vector= ownership_mask_compression_all(ownership_mask_decompression_vector);
+    const std::vector<std::vector<Shape>> shape_decompression_vector = all_shape_decompression();
+    const std::vector<ShapeCompression> shape_compression_vector = all_shape_compression(shape_decompression_vector);
+
+
+}
+
+
+int main(){
+	return 0;
+}
+
+
+
+
+
