@@ -1,49 +1,9 @@
 import random
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from observation import Observation
+from cards import *
 
-
-SUITS = ("Spades", "Hearts", "Clubs", "Diamonds")
-SYMBOLS = ("♠", "♥", "♣", "♦")
-RANKS = ("A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K")
-
-
-@dataclass(frozen=True)
-class Observation:
-    player: int
-    leader: int
-    tricks_played: int
-    hand: tuple[int, ...]
-    trump_suit: int
-    opposing_card: int | None = None
-    face_up_card: int | None = None
-    scores: tuple[int, int] = (0, 0)
-    player_history: tuple[int, ...] = ()
-    other_player_history: tuple[int, ...] = ()
-    seen_cards: tuple[int, ...] = ()
-    round_winners: tuple[int, ...] = ()
-
-    @property
-    def phase(self) -> int:
-        return 1 if self.tricks_played < 13 else 2
-
-
-def suit(card: int) -> int:
-    return card // 13
-
-
-def rank(card: int) -> int:
-    return (card % 13 - 1) % 13  # 2 = 0, ..., K = 11, A = 12
-
-
-def card_name(card: int) -> str:
-    return RANKS[card % 13] + SYMBOLS[suit(card)]
-
-
-def beats(card: int, lead_card: int, trump_suit: int) -> bool:
-    if suit(card) == suit(lead_card):
-        return rank(card) > rank(lead_card)
-    return suit(card) == trump_suit
+# l should be legal_moves. change later
 
 
 class Agent(ABC):
@@ -71,7 +31,7 @@ class Greedy(GreedyGreedy):
     def move(self, observation: Observation, l: list[int]) -> int:
         # Save trumps whenever a non-trump is legal.
         non_trumps = [c for c in l if suit(c) != observation.trump_suit]
-        return super().move(o, non_trumps or l)
+        return super().move(observation, non_trumps or l)
 
 
 class RandomAgent(Agent):
