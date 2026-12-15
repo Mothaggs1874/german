@@ -119,7 +119,7 @@ class Game:
         assert set(cards) == set(range(52))
 
 
-    def play_first_phase(self, player1: Agent, player2: Agent) -> None: #not decided output
+    def play_first_phase(self, player1: Agent, player2: Agent, debug: bool = True) -> None: #not decided output
         self.game_reset()
         agents = [player1, player2]
 
@@ -136,7 +136,7 @@ class Game:
             self.play_card(follower, card2, legal_moves2)
 
             self.resolve_trick(card1, card2)
-            self.check_state_phase_1()
+            if debug: self.check_state_phase_1()
             
             for agent in agents:
                 agent.on_trick_end(1 - follower, card1, card2, self.leader)
@@ -156,7 +156,7 @@ if __name__ == "__main__":
     bot = Greedy()
 
     for i in range(0, 10**4):
-        game.play_first_phase(me, bot)
+        game.play_first_phase(me, bot, True)
             
 
 
