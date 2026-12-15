@@ -34,24 +34,29 @@ class Game:
         self.round_winners: list[int] = []
 
         self.trick_winners: list[list[int]] = [[], []] # for round 2, although does this even need to exist
+        # could replace this by using function get winners which passes in round_winners and then calculates the winners but
+        # do this later as phase 2 is not important
+
+    
+    def get_scores(self):
+        scores = self.round_winners[13:]
+        return (scores.count(0), scores.count(1))
 
     
     def get_observation(self, player: int, opposing_card: int | None = None, card_to_win: int | None = None) -> Observation:
-        # see observation.py for the layout
-
         return Observation(
-            player,
-            self.leader,
-            self.tricks_played,
-            tuple(self.player_cards[player]),
-            self.trump_suit,
-            opposing_card,
-            card_to_win,
-            (0, 0), # for now, I might just delete it
-            tuple(self.played_cards[player]),
-            tuple(self.played_cards[1 - player]),
-            tuple(self.seen_cards),
-            tuple(self.round_winners)
+            player=player,
+            leader=self.leader,
+            tricks_played=self.tricks_played,
+            hand=tuple(self.player_cards[player]),
+            trump_suit=self.trump_suit,
+            opposing_card=opposing_card,
+            card_to_win=card_to_win,
+            scores=self.get_scores(),
+            player_history=tuple(self.played_cards[player]),
+            other_player_history=tuple(self.played_cards[1 - player]),
+            seen_cards=tuple(self.seen_cards),
+            round_winners=tuple(self.round_winners)
         )
 
 
@@ -75,7 +80,7 @@ class Game:
             raise ValueError("non legal card played")
 
 
-    def resolve_round(self, leader_card: int, follower_card: int) -> None:
+    def resolve_trick(self, leader_card: int, follower_card: int) -> None:
         self.played_cards[self.leader].append(leader_card)
         self.played_cards[1 - self.leader].append(follower_card)
 
@@ -97,36 +102,48 @@ class Game:
         assert len(self.player_cards[0]) == 13
         assert len(self.player_cards[1]) == 13
         assert len(self.played_cards) == 2
-        assert 0 < self.tricks_played < 14 # since we do not call check state until first trick is played it is zero
+        assert 0 < self.tricks_played <= 13 # since we do not call check state until first trick is played it is zero
         assert len(self.played_cards[0]) == self.tricks_played
         assert len(self.played_cards[1]) == self.tricks_played
         assert len(self.round_winners) == self.tricks_played
         assert len(self.seen_cards) == self.tricks_played
         assert self.trump_suit == self.pile[0] // 13
-        assert self.tracker % 2 == 0 and 2 <= self.tracker <= 26 # again not zero since check is called after first trick
+        assert self.leader in (0, 1)
+        assert self.tracker == 2 * self.tricks_played
+        assert self.seen_cards == self.pile[:self.tracker:2]
+        cards = (
+            self.player_cards[0]
+            + self.player_cards[1]
+            + self.played_cards[0]
+            + self.played_cards[1]
+            + self.pile[self.tracker:]
+        )
+
+        assert len(cards) == 52
+        assert set(cards) == set(range(52))
 
 
     def play_first_phase(self, player1: Agent, player2: Agent) -> None: #not decided output
         self.game_reset()
+        agents = [player1, player2]
 
         while self.tricks_played < 13:
             card_to_win = self.pile[self.tracker]
             legal_moves1 = self.get_legal_moves(self.leader)
-            card1 = player1.move(self.get_observation(self.leader, None, card_to_win), legal_moves1)
+            card1 = agents[self.leader].move(self.get_observation(self.leader, None, card_to_win), legal_moves1)
             self.play_card(self.leader, card1, legal_moves1) 
 
             
-            non_leader = 1 - self.leader
-            legal_moves2 = self.get_legal_moves(non_leader)
-            card2 = player2.move(self.get_observation(non_leader, card1, card_to_win), legal_moves2)
-            self.play_card(non_leader, card2, legal_moves2)
+            follower = 1 - self.leader
+            legal_moves2 = self.get_legal_moves(follower, card1)
+            card2 = agents[follower].move(self.get_observation(follower, card1, card_to_win), legal_moves2)
+            self.play_card(follower, card2, legal_moves2)
 
-            self.resolve_round(card1, card2)
+            self.resolve_trick(card1, card2)
             self.check_state_phase_1()
-            player1.on_trick_end(1 - non_leader, card1, card2, self.leader) #assumes human is first. which is fine for now
-        
-        return 0 #actually want to just return everything, maybe just do not return.  since can just acess class attributes.
-        # honestly should have made all attributes private.
+            
+            for agent in agents:
+                agent.on_trick_end(1 - follower, card1, card2, self.leader)
 
 
     def seed_(self, seed: int) -> None:
@@ -137,11 +154,13 @@ class Game:
 
 
 
-game = Game()
-me = RandomAgent(1)
-bot = RandomAgent(2)
-for i in range(0, 100000):
-    game.play_first_phase(me, bot)
+if __name__ == "__main__":
+    game = Game()
+    me = RandomAgent()
+    bot = RandomAgent()
+
+    for i in range(0, 10**5):
+        game.play_first_phase(me, bot)
             
 
 

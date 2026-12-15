@@ -9,7 +9,7 @@ class Observation:
     hand: tuple[int, ...]
     trump_suit: int
     opposing_card: int | None = None
-    face_up_card: int | None = None
+    card_to_win: int | None = None
     scores: tuple[int, int] = (0, 0)
     player_history: tuple[int, ...] = ()
     other_player_history: tuple[int, ...] = ()

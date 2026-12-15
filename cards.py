@@ -21,11 +21,9 @@ def beats(card: int, lead_card: int, trump_suit: int) -> bool:
     return suit(card) == trump_suit
 
 def validate_card(card: int, legal_moves: list[int] | None = None) -> bool:
-    if 0 <= card <= 52:
-        if legal_moves is None:
-            return True
+    if 0 <= card < 52:
+        if legal_moves is None: return True
         
         return True if card in legal_moves else False
         
-    else:
-        return False
+    return False
