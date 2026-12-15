@@ -24,6 +24,9 @@ iterating over set bits. made it on layers 9,10,11 10 - 20 % quicker. it also cl
 #include <bit>
 #include <utility>
 #include <algorithm>
+#include <fstream>
+#include <string>
+#include <stdexcept>
 
 
 static_assert(std::numeric_limits<unsigned int>::digits == 32, "unsigned int must be 32 bits");
@@ -398,10 +401,38 @@ std::vector<std::vector<Byte>> solve(unsigned int bound_cards){
 }
 
 
-int main(){
-    solve(13);
-	return 0;
+void save_tablebase(const std::vector<std::vector<Byte>>& tricks) {
+
+    for (unsigned int n = 1; n < tricks.size(); ++n) {
+
+        std::string filename = "layer_" + std::to_string(n) + ".bin";
+
+        std::ofstream file(filename, std::ios::binary);
+
+        if (!file) {
+            throw std::runtime_error("Could not open " + filename);
+        }
+
+        file.write(
+            reinterpret_cast<const char*>(tricks[n].data()),
+            tricks[n].size()
+        );
+
+        file.close();
+
+        if (!file) {
+            throw std::runtime_error("Could not save " + filename);
+        }
+    }
 }
+
+
+int main() {
+    auto tricks = solve(5);
+    save_tablebase(tricks);
+    return 0;
+}
+
 
 
 

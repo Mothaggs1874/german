@@ -2,3 +2,4 @@ minimax
 minimax_optimised
 __pycache__/
 *.pyc
+layer_*.bin
