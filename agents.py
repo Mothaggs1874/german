@@ -17,29 +17,29 @@ class Agent(ABC):
 
 
 class GreedyGreedy(Agent):
-    def move(self, observation: Observation, l: list[int]) -> int:
+    def move(self, observation: Observation, legal: list[int]) -> int:
         if observation.opposing_card is None:
             # Lead with the strongest trump, or highest non-trump.
-            return max(l, key=lambda c: (suit(c) == observation.trump_suit, rank(c)))
+            return max(legal, key=lambda c: (suit(c) == observation.trump_suit, rank(c)))
 
-        winning = [c for c in l if beats(c, observation.opposing_card, observation.trump_suit)]
+        winning = [c for c in legal if beats(c, observation.opposing_card, observation.trump_suit)]
         # Win as cheaply as possible, or discard the lowest legal card.
-        return min(winning or l, key=lambda c: (rank(c), suit(c) == observation.trump_suit, c))
+        return min(winning or legal, key=lambda c: (rank(c), suit(c) == observation.trump_suit, c))
 
 
 class Greedy(GreedyGreedy):
-    def move(self, observation: Observation, l: list[int]) -> int:
+    def move(self, observation: Observation, legal: list[int]) -> int:
         # Save trumps whenever a non-trump is legal.
-        non_trumps = [c for c in l if suit(c) != observation.trump_suit]
-        return super().move(observation, non_trumps or l)
+        non_trumps = [c for c in legal if suit(c) != observation.trump_suit]
+        return super().move(observation, non_trumps or legal)
 
 
 class RandomAgent(Agent):
     def __init__(self, seed: int | None = None) -> None:
         self.rng = random.Random(seed)
 
-    def move(self, observation: Observation, l: list[int]) -> int:
-        return self.rng.choice(l)
+    def move(self, observation: Observation, legal: list[int]) -> int:
+        return self.rng.choice(legal)
 
 
 class Human(Agent):
@@ -84,6 +84,7 @@ class Human(Agent):
             if choice in choices:
                 return choices[choice]
             print("That is not a legal choice.")
+
 
     def on_trick_end(self, leader: int, lead_card: int,
                      follower_card: int, winner: int) -> None:
