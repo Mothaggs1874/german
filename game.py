@@ -1,7 +1,7 @@
 import random
 from observation import Observation
-from agents import Agent, Human, RandomAgent
-from cards import suit, rank, beats, validate_card
+from agents import *
+from cards import suit, beats, validate_card
 
 
 class Game:
@@ -33,12 +33,8 @@ class Game:
 
         self.round_winners: list[int] = []
 
-        self.trick_winners: list[list[int]] = [[], []] # for round 2, although does this even need to exist
-        # could replace this by using function get winners which passes in round_winners and then calculates the winners but
-        # do this later as phase 2 is not important
-
     
-    def get_scores(self):
+    def get_scores(self) -> tuple[int, int]:
         scores = self.round_winners[13:]
         return (scores.count(0), scores.count(1))
 
@@ -102,7 +98,7 @@ class Game:
         assert len(self.player_cards[0]) == 13
         assert len(self.player_cards[1]) == 13
         assert len(self.played_cards) == 2
-        assert 0 < self.tricks_played <= 13 # since we do not call check state until first trick is played it is zero
+        assert 0 <= self.tricks_played <= 13
         assert len(self.played_cards[0]) == self.tricks_played
         assert len(self.played_cards[1]) == self.tricks_played
         assert len(self.round_winners) == self.tricks_played
@@ -156,10 +152,10 @@ class Game:
 
 if __name__ == "__main__":
     game = Game()
-    me = RandomAgent()
-    bot = RandomAgent()
+    me = GreedyGreedy()
+    bot = Greedy()
 
-    for i in range(0, 10**5):
+    for i in range(0, 10**4):
         game.play_first_phase(me, bot)
             
 

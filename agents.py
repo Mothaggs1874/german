@@ -1,14 +1,12 @@
 import random
 from abc import ABC, abstractmethod
 from observation import Observation
-from cards import *
-
-# l should be legal_moves. change later
+from cards import suit, rank, card_name, beats, SUITS, SYMBOLS
 
 
 class Agent(ABC):
     @abstractmethod
-    def move(self, observation: Observation, l: list[int]) -> int:
+    def move(self, observation: Observation, legal: list[int]) -> int:
         pass
 
     def on_trick_end(self, leader: int, lead_card: int,
@@ -43,13 +41,13 @@ class RandomAgent(Agent):
 
 
 class Human(Agent):
-    def move(self, observation: Observation, l: list[int]) -> int:
+    def move(self, observation: Observation, legal: list[int]) -> int:
         print("\n" + "-" * 45)
         print(f"Player {observation.player + 1} | Phase {observation.phase} | Trick {observation.tricks_played % 13 + 1}/13")
         print(f"Trump: {SUITS[observation.trump_suit]} {SYMBOLS[observation.trump_suit]}")
 
-        if observation.phase == 1 and observation.face_up_card is not None:
-            print(f"Face-up card: {card_name(observation.face_up_card)}")
+        if observation.phase == 1 and observation.card_to_win is not None:
+            print(f"card to win: {card_name(observation.card_to_win)}")
         elif observation.phase == 2:
             print(f"Score: You {observation.scores[observation.player]} - {observation.scores[1 - observation.player]} Opponent")
 
@@ -58,7 +56,7 @@ class Human(Agent):
         else:
             print(f"Opponent played: {card_name(observation.opposing_card)}")
 
-        legal = set(l)
+        legal = set(legal)
         choices = {}
         print("Your hand (numbered cards are legal):")
 
