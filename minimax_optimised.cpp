@@ -336,56 +336,61 @@ std::vector<std::vector<Byte>> solve(unsigned int bound_cards){
     for(unsigned int cards = 1; cards <= bound_cards; ++cards) {
 
         unsigned int num_states = ownership_mask_decompression_vector[cards].size() * shape_decompression_vector[cards].size();
-        tricks.emplace_back((num_states + 1u) / 2u, 0);
+        unsigned int num_bytes = (num_states + 1u) / 2u;
+        tricks.emplace_back(num_bytes, 0);
 
-        for(unsigned int i = 0; i < num_states; ++i) {
-            // you did the index wrong. you forgot that tricks[cards][i] stores 2 results.
-            std::pair<Mask, Shape> decompressed_index = decompress_state(i, shape_decompression_vector[cards], ownership_mask_decompression_vector[cards]);
-            std::array<Mask, 4> suit_masks = get_suit_masks(decompressed_index.second);
-            unsigned int max_ = 0;
+        #pragma omp parallel for schedule(static)
+        for (unsigned int b = 0; b < num_bytes; ++b) {
 
-            for(unsigned int j = 0; j < suit_masks.size(); ++j) {
-
-                Mask leader_moves = suit_masks[j] & decompressed_index.first;
+            for(State i = 2u * b; i < 2u * b + 2u && i < num_states; ++i) {
                 
-                for(; leader_moves != 0; leader_moves &= leader_moves - 1u) {
+                std::pair<Mask, Shape> decompressed_index = decompress_state(i, shape_decompression_vector[cards], ownership_mask_decompression_vector[cards]);
+                std::array<Mask, 4> suit_masks = get_suit_masks(decompressed_index.second);
+                unsigned int max_ = 0;
 
-                    Mask leader_move = leader_moves & -leader_moves;
-                    unsigned int min_ = std::numeric_limits<unsigned int>::max();
-                    Mask follower_moves = get_follower_moves(suit_masks[j], ~decompressed_index.first & ( (1u << (2 * cards) ) - 1u) );
+                for(unsigned int j = 0; j < suit_masks.size(); ++j) {
+
+                    Mask leader_moves = suit_masks[j] & decompressed_index.first;
                     
-                    for(; follower_moves != 0; follower_moves &= follower_moves - 1) {
+                    for(; leader_moves != 0; leader_moves &= leader_moves - 1u) {
 
-                        Mask follower_move = follower_moves & -follower_moves;
-                        Successor successor_state = get_successor_state(decompressed_index.first, decompressed_index.second, 
-                            leader_move, follower_move, suit_masks);
-                        State successor_index = 
-                        shape_compression_vector[cards - 1][successor_state.shape[0]][successor_state.shape[1]][successor_state.shape[2]] 
-                        * ownership_mask_decompression_vector[cards - 1].size()
-                        + ownership_mask_compression_vector[cards - 1][successor_state.mask];
+                        Mask leader_move = leader_moves & -leader_moves;
+                        unsigned int min_ = std::numeric_limits<unsigned int>::max();
+                        Mask follower_moves = get_follower_moves(suit_masks[j], ~decompressed_index.first & ( (1u << (2 * cards) ) - 1u) );
                         
-                        if(successor_state.leader_won) {
+                        for(; follower_moves != 0; follower_moves &= follower_moves - 1) {
 
-                            min_ = std::min(min_, 1u + get_tricks(tricks[cards - 1], successor_index));
+                            Mask follower_move = follower_moves & -follower_moves;
+                            Successor successor_state = get_successor_state(decompressed_index.first, decompressed_index.second, 
+                                leader_move, follower_move, suit_masks);
+                            State successor_index = 
+                            shape_compression_vector[cards - 1][successor_state.shape[0]][successor_state.shape[1]][successor_state.shape[2]] 
+                            * ownership_mask_decompression_vector[cards - 1].size()
+                            + ownership_mask_compression_vector[cards - 1][successor_state.mask];
+                            
+                            if(successor_state.leader_won) {
+
+                                min_ = std::min(min_, 1u + get_tricks(tricks[cards - 1], successor_index));
+                            }
+                            else {
+
+                                min_ = std::min(min_, cards - 1u - get_tricks(tricks[cards - 1], successor_index));
+                            }
+
+                            if(min_ <= max_) break;
+                            
                         }
-                        else {
 
-                            min_ = std::min(min_, cards - 1u - get_tricks(tricks[cards - 1], successor_index));
-                        }
-
-                        if(min_ <= max_) break;
+                        max_ = std::max(max_, min_);
+                        if(max_ == cards) break;
                         
                     }
 
-                    max_ = std::max(max_, min_);
                     if(max_ == cards) break;
-                    
                 }
 
-                if(max_ == cards) break;
+                set_tricks(tricks[cards], i, static_cast<uint8_t>(max_));
             }
-
-            set_tricks(tricks[cards], i, static_cast<uint8_t>(max_));
         }
     }
 
@@ -394,7 +399,7 @@ std::vector<std::vector<Byte>> solve(unsigned int bound_cards){
 
 
 int main(){
-    solve();
+    solve(13);
 	return 0;
 }
 
