@@ -1,9 +1,10 @@
 import numpy as np
 from observation import Observation
 from math import comb
+from collections.abc import Sequence
 
 
-def get_relative_ranks(hands: list[list[int], list[int]], suit: int, leader: int) -> bytes:
+def get_relative_ranks(hands: Sequence[Sequence[int]], suit: int, leader: int) -> bytes:
     relative = b""
 
     for i in range(suit * 13 + 1, (suit + 1) * 13):
@@ -94,7 +95,7 @@ def wins_phase_2(observation: Observation, compression_list: np.ndarray, layer_1
     # compression_list will have to be called in trainer so it can stay in ram
     # also use numpy array to save ram.
     #can maybe generalize function in the future
-    
+
     assert observation.tricks_played == 13
     shape, mask = observation_to_state(observation)
 
