@@ -1,10 +1,10 @@
-#import numpy as np
+import numpy as np
 from observation import Observation
 from math import comb
 
 
 def get_relative_ranks(hands: list[list[int], list[int]], suit: int, leader: int) -> bytes:
-    realtive = b""
+    relative = b""
 
     for i in range(suit * 13 + 1, (suit + 1) * 13):
         if i in hands[leader]:
@@ -64,11 +64,11 @@ def observation_to_state(observation: Observation) -> tuple[tuple[int, int, int,
 
 
 def compress_shape(shape: tuple[int, int, int, int]) -> int:
-    target = sum(tuple)
+    target = sum(shape)
     solutions = 0
 
-    for a in range(0, target + 1):
-        for b in range(0, target + 1):
+    for a in range(0, min(13, target) + 1):
+        for b in range(0, min(13, target) + 1):
             for c in range(0, b + 1):
                 d = target - a - b - c
                 if 0 <= d <= c:
@@ -79,16 +79,18 @@ def compress_shape(shape: tuple[int, int, int, int]) -> int:
                 
 
 def compress_mask_list(bits: int) -> list[int]:
-    solutions = np.full(comb(2 * bits, bits), -1, dtype=np.int32)
+    solutions = np.full(1 << 2 * bits, -1, dtype=np.int32)
     found = 0
 
     for i in range(1 << bits * 2):
         if i.bit_count() == bits: 
             solutions[i] = found
             found += 1
+
+    return solutions
                 
 
-def wins_phase_2(observation: Observation, compression_list: list[int],) -> bool:
+def wins_phase_2(observation: Observation, compression_list: np.ndarray, layer_13: np.memmap) -> bool:
     # compression_list will have to be called in trainer so it can stay in ram
     # also use numpy array to save ram.
     shape, mask = observation_to_state(observation)
