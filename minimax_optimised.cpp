@@ -13,6 +13,31 @@ and iterating over set bits rather than checking if bit is set.
 iterating over set bits. made it on layers 9,10,11 10 - 20 % quicker. it also cleans code slightly.
 
 
+when we ran it on 13.
+Command being timed: "./minimax"
+        User time (seconds): 4297.14
+        System time (seconds): 23.84
+        Percent of CPU this job got: 347%
+        Elapsed (wall clock) time (h:mm:ss or m:ss): 20:42.10
+        Average shared text size (kbytes): 0
+        Average unshared data size (kbytes): 0
+        Average stack size (kbytes): 0
+        Average total size (kbytes): 0
+        Maximum resident set size (kbytes): 2818772
+        Average resident set size (kbytes): 0
+        Major (requiring I/O) page faults: 4
+        Minor (reclaiming a frame) page faults: 725421
+        Voluntary context switches: 106
+        Involuntary context switches: 2987
+        Swaps: 0
+        File system inputs: 3072
+        File system outputs: 4819968
+        Socket messages sent: 0
+        Socket messages received: 0
+        Signals delivered: 0
+        Page size (bytes): 4096
+        Exit status: 0
+
 
 
 */
@@ -395,6 +420,8 @@ std::vector<std::vector<Byte>> solve(unsigned int bound_cards){
                 set_tricks(tricks[cards], i, static_cast<uint8_t>(max_));
             }
         }
+
+        std::cout << "layer " << cards << " done." << std::endl;
     }
 
     return tricks;
