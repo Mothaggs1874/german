@@ -127,7 +127,7 @@ class NeuralNetworkAgent(Agent):
         return self.evaluate_phase_move(input_vector, legal)
 
     
-    def clear_history():
+    def clear_history(self):
         self.history = []
 
 

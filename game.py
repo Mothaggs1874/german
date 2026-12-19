@@ -160,6 +160,14 @@ if __name__ == "__main__":
 
     for i in range(0, 10 ** 3):
         game.play_first_phase(me, bot, True)
+        assert len(me.history) == 13
+
+        for move, vector, legal in me.history:
+            assert move in legal
+            assert vector.shape == (265,)
+
+        me.clear_history()
+        assert len(me.history) == 0
             
 
 
