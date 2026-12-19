@@ -428,7 +428,7 @@ void save_tablebase(const std::vector<std::vector<Byte>>& tricks) {
 
 
 int main() {
-    auto tricks = solve(5);
+    auto tricks = solve(13);
     save_tablebase(tricks);
     return 0;
 }
