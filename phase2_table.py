@@ -108,9 +108,9 @@ def wins_phase_2(observation: Observation, compression_list: np.ndarray, layer_1
     tricks = (byte >> (4 * (index % 2))) & 0xF
 
     if observation.player == observation.leader:
-        return tricks >= 7
+        return tricks
 
-    return 13 - tricks >= 7
+    return 13 - tricks
 
 
 
