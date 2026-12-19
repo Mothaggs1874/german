@@ -2,9 +2,6 @@ import random
 from observation import Observation
 from agents import *
 from cards import suit, beats, validate_card
-import torch
-
-torch.set_num_threads(1)
 
 
 class Game:
@@ -154,11 +151,14 @@ class Game:
 
 
 if __name__ == "__main__":
+    import torch
+
+    torch.set_num_threads(1)
     game = Game()
     me = NeuralNetworkAgent(NeuralNetwork())
     bot = Greedy()
 
-    for i in range(0, 10 ** 4):
+    for i in range(0, 10 ** 3):
         game.play_first_phase(me, bot, True)
             
 

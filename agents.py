@@ -94,17 +94,41 @@ class Human(Agent):
 
 
 class NeuralNetworkAgent(Agent):
-    def __init__(self, model: NeuralNetwork):
+    def __init__(self, model: NeuralNetwork, training: bool = True):
         self.model = model
+        self.training = training
+        self.history = []
 
-    def move(self, observation: Observation, legal: list[int]) -> int:
-        input_vector = torch.tensor(observation_to_vector(observation), dtype=torch.float32)
+
+    def evaluate_phase_move(self, input_vector: torch.Tensor, legal: list[int]) -> int:
+        # this one is move when not in training
         with torch.no_grad():
             logits = self.model(input_vector)
             masked_logits = self.model.mask_logits(logits, legal)
             move = torch.argmax(masked_logits).item()
-        
+
         return move
+
+
+    def training_phase_move(self, input_vector: torch.Tensor, legal: list[int]) -> int:
+        with torch.no_grad():
+            logits = self.model(input_vector)
+            masked_logits = self.model.mask_logits(logits, legal)
+            distribution = torch.distributions.Categorical(logits=masked_logits)
+            move = distribution.sample().item()
+
+        self.history.append([move, input_vector, legal])
+        return move
+        
+
+    def move(self, observation: Observation, legal: list[int]) -> int:
+        input_vector = torch.tensor(observation_to_vector(observation), dtype=torch.float32)
+        if self.training: return self.training_phase_move(input_vector, legal)
+        return self.evaluate_phase_move(input_vector, legal)
+
+    
+    def clear_history():
+        self.history = []
 
 
 
