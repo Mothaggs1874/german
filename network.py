@@ -6,13 +6,20 @@ class NeuralNetwork(nn.Module):
     def __init__(self):
         super().__init__()
         self.layers = nn.Sequential(
-            nn.Linear(100, 128),
+            nn.Linear(265, 128),
             nn.ReLU(),
             nn.Linear(128, 128),
             nn.ReLU(),
             nn.Linear(128, 52)
         )
-        
 
-    def forward(self, x):
+
+    def forward(self, x: torch.Tensor):
         return self.layers(x)
+
+
+    def mask_logits(self, logits: torch.Tensor, legal: list[int]) -> torch.Tensor:
+        mask = torch.zeros_like(logits, dtype=torch.bool)
+        mask[legal] = True
+    
+        return logits.masked_fill(~mask, float("-inf"))

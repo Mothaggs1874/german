@@ -2,6 +2,9 @@ import random
 from observation import Observation
 from agents import *
 from cards import suit, beats, validate_card
+import torch
+
+torch.set_num_threads(1)
 
 
 class Game:
@@ -73,7 +76,7 @@ class Game:
         if validate_card(card, legal_moves):
             self.player_cards[player].remove(card)
         else:
-            raise ValueError("non legal card played")
+            raise ValueError(f"non legal card played: {card}, legal moves: {legal_moves}")
 
 
     def resolve_trick(self, leader_card: int, follower_card: int) -> None:
@@ -152,10 +155,10 @@ class Game:
 
 if __name__ == "__main__":
     game = Game()
-    me = GreedyGreedy()
+    me = NeuralNetworkAgent(NeuralNetwork())
     bot = Greedy()
 
-    for i in range(0, 10**4):
+    for i in range(0, 10 ** 4):
         game.play_first_phase(me, bot, True)
             
 

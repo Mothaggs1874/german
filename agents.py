@@ -1,7 +1,9 @@
 import random
 from abc import ABC, abstractmethod
-from observation import Observation
+from observation import Observation, observation_to_vector
 from cards import suit, rank, card_name, beats, SUITS, SYMBOLS
+from network import NeuralNetwork
+import torch
 
 
 class Agent(ABC):
@@ -89,3 +91,25 @@ class Human(Agent):
         print(f"\nPlayer {leader + 1} played {card_name(lead_card)}; "
               f"Player {2 - leader} played {card_name(follower_card)}.")
         print(f"Player {winner + 1} wins the trick.")
+
+
+class NeuralNetworkAgent(Agent):
+    def __init__(self, model: NeuralNetwork):
+        self.model = model
+
+    def move(self, observation: Observation, legal: list[int]) -> int:
+        input_vector = torch.tensor(observation_to_vector(observation), dtype=torch.float32)
+        with torch.no_grad():
+            logits = self.model(input_vector)
+            masked_logits = self.model.mask_logits(logits, legal)
+            move = torch.argmax(masked_logits).item()
+        
+        return move
+
+
+
+
+
+
+
+
