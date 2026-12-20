@@ -91,7 +91,7 @@ def compress_mask_list(bits: int) -> list[int]:
     return solutions
                 
 
-def wins_phase_2(observation: Observation, compression_list: np.ndarray, layer_13: np.memmap) -> bool:
+def wins_phase_2(observation: Observation, compression_list: np.ndarray, layer_13: np.memmap) -> int:
     # compression_list will have to be called in trainer so it can stay in ram
     # also use numpy array to save ram.
     #can maybe generalize function in the future
