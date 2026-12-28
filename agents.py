@@ -4,6 +4,7 @@ from observation import Observation, observation_to_vector
 from cards import suit, rank, card_name, beats, SUITS, SYMBOLS
 from network import NeuralNetwork
 import torch
+from math import comb
 
 
 class Agent(ABC):
@@ -15,6 +16,9 @@ class Agent(ABC):
                      follower_card: int, winner: int) -> None:
         pass
 
+    def who_am_I(self):
+        return "agent"
+
 
 class GreedyGreedy(Agent):
     def move(self, observation: Observation, legal: list[int]) -> int:
@@ -25,6 +29,9 @@ class GreedyGreedy(Agent):
         winning = [c for c in legal if beats(c, observation.opposing_card, observation.trump_suit)]
         # Win as cheaply as possible, or discard the lowest legal card.
         return min(winning or legal, key=lambda c: (rank(c), suit(c) == observation.trump_suit, c))
+    
+    def who_am_I(self):
+        return "GreedyGreedy agent"
 
 
 class Greedy(GreedyGreedy):
@@ -32,6 +39,9 @@ class Greedy(GreedyGreedy):
         # Save trumps whenever a non-trump is legal.
         non_trumps = [c for c in legal if suit(c) != observation.trump_suit]
         return super().move(observation, non_trumps or legal)
+    
+    def who_am_I(self):
+        return "Greedy agent"
 
 
 class RandomAgent(Agent):
@@ -40,6 +50,9 @@ class RandomAgent(Agent):
 
     def move(self, observation: Observation, legal: list[int]) -> int:
         return self.rng.choice(legal)
+
+    def who_am_I(self):
+        return "Random agent"
 
 
 class Human(Agent):
@@ -92,6 +105,9 @@ class Human(Agent):
               f"Player {2 - leader} played {card_name(follower_card)}.")
         print(f"Player {winner + 1} wins the trick.")
 
+    def who_am_I(self):
+        return "human player"
+
 
 class NeuralNetworkAgent(Agent):
     def __init__(self, model: NeuralNetwork, training: bool = True):
@@ -129,10 +145,121 @@ class NeuralNetworkAgent(Agent):
     
     def clear_history(self):
         self.history = []
+    
+
+    def who_am_I(self):
+        "neural network"
+
+
+class SmartAgent(Agent):
+    def move(self, observation: Observation, legal: list[int]) -> int:
+        if len(legal) == 1:
+            return legal[0]
+
+        o = observation
+        trump = o.trump_suit
+        hand = set(o.hand)
+        played = set(o.player_history) | set(o.other_player_history)
+        if o.opposing_card is not None:
+            played.add(o.opposing_card)
+        live = set(range(52)) - played
+        prize = o.card_to_win if o.phase == 1 else None
+
+        # Face-up cards won by the opponent that have not since been played.
+        known = {c for c, w in zip(o.seen_cards, o.round_winners)
+                 if w != o.player and c in live} - hand
+        unknown = live - hand - known
+        if prize is not None:
+            unknown.discard(prize)
+
+        # At a decision both players started the trick with equally many cards.
+        opponent_size = len(hand) - (o.opposing_card is not None)
+        slots = opponent_size - len(known)
+        counts = [sum(suit(c) == s for c in hand) for s in range(4)]
+        remaining = [[c for c in live if suit(c) == s] for s in range(4)]
+
+        def value(c: int) -> float:
+            s, r = suit(c), rank(c)
+            higher = sum(rank(d) > r for d in remaining[s])
+            # Top surviving cards are valuable even if their printed rank is low.
+            strength = max((r / 12) ** 3, 0.85 ** higher if higher < 5 else 0.0)
+            return 1.05 + 0.9 * strength if s == trump else 0.08 + 0.95 * strength
+
+        values = {c: value(c) for c in live}
+
+        def cost(c: int) -> float:
+            # Discarding the last non-trump in a suit creates a possible ruff.
+            void_bonus = 0.13 if suit(c) != trump and counts[suit(c)] == 1 else 0.0
+            # On otherwise similar discards, shed middle cards before tiny cards.
+            duck_bonus = 0.045 * (rank(c) / 7) if o.phase == 1 and rank(c) < 8 and suit(c) != trump else 0.0
+            return values[c] - void_bonus - duck_bonus
+
+        if prize is not None:
+            average = sum(values[c] for c in unknown) / len(unknown) if unknown else 0.0
+            # Winning gets the visible card instead of a blind draw, and denies
+            # the same advantage to the opponent. The lead is worth a little.
+            reward = 2.0 * (values[prize] - average) + 0.10
+        else:
+            # Phase 2: winning the current trick is the objective.
+            reward = 2.1
+
+        if o.opposing_card is not None:
+            return max(legal, key=lambda c: (
+                reward * beats(c, o.opposing_card, trump) - cost(c),
+                -cost(c), -c))
+
+        # Probability that the opponent holds none of the supplied cards.
+        # Unknown cards are treated as a uniform subset, conditional on the
+        # publicly known opponent cards. No private game state is accessed.
+        pool = known | unknown
+        n = len(unknown)
+        slots = max(0, min(slots, n))
+        denominator = comb(n, slots)
+
+        def absent(group: set[int]) -> float:
+            if known & group:
+                return 0.0
+            available = n - len(unknown & group)
+            return comb(available, slots) / denominator if available >= slots else 0.0
+
+        
+        def lead_score(c: int) -> float:
+            s = suit(c)
+            same = {d for d in pool if suit(d) == s}
+            higher = {d for d in same if rank(d) > rank(c)}
+            lower = same - higher
+            no_suit = absent(same)
+            can_win = 1.0 - absent(higher)
+            can_lose = 1.0 - absent(lower)
+            if s != trump:
+                trumps = {d for d in pool if suit(d) == trump}
+                discards = pool - same - trumps
+                can_win += no_suit - absent(same | trumps)
+                can_lose += no_suit - absent(same | discards)
+            else:
+                can_lose += no_suit
+            # Opponents may actively seek or avoid winning the visible card.
+            # Mix possible and forced outcomes rather than assuming cooperation.
+            wants_win = 0.90 if reward > 0.0 else 0.65
+            p_lose = wants_win * can_win + (1.0 - wants_win) * (1.0 - can_lose)
+            p_win = 1.0 - max(0.0, min(1.0, p_lose))
+            return reward * p_win - cost(c)
+
+        return max(legal, key=lambda c: (lead_score(c), -cost(c), -c))
+    
+
+    def who_am_I(self):
+        return "Smart agent"
 
 
 
+def get_opponents():
+    random_agent = RandomAgent()
+    very_greedy = GreedyGreedy()
+    greedy = Greedy()
+    smart = SmartAgent()
 
+    return [random_agent, very_greedy, greedy, smart]
 
 
 
