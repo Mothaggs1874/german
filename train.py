@@ -38,11 +38,37 @@ def collect_batch(game, agent, opponent, compression_list, layer_13, batch_size)
     return batch, wins / batch_size
 
 
+def train_batch(model, optimizer, batch):
+    observations = torch.stack([entry[1] for entry in batch])
+    logits = model(observations)
+    mask = torch.zeros_like(logits, dtype=torch.bool)
+
+    for i, entry in enumerate(batch):
+        legal = entry[2]
+        mask[i, legal] = True
+
+    masked_logits = logits.masked_fill(~mask, float("-inf"))
+
+    distribution = torch.distributions.Categorical(logits=masked_logits)
+
+    actions = torch.tensor([entry[0] for entry in batch], dtype=torch.long)
+    log_probs = distribution.log_prob(actions)
+
+    rewards = torch.tensor([entry[3] for entry in batch], dtype=torch.float32)
+    loss = -(rewards * log_probs).mean()
+
+    optimizer.zero_grad()
+    loss.backward()
+    optimizer.step()
+
+
+
 if __name__ == "__main__":
     torch.set_num_threads(1)
 
     model = NeuralNetwork()
     agent = NeuralNetworkAgent(model, training=True)
+    optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
     opponent = Greedy()
     game = Game()
 
@@ -50,14 +76,21 @@ if __name__ == "__main__":
     layer_13 = np.memmap("layer_13.bin", dtype=np.uint8, mode="r")
 
     print("training starts")
+    for i in range():
+        batch, win_rate = collect_batch(
+            game, agent, opponent, compression_list,
+            layer_13, batch_size=128
+        )
 
-    batch, win_rate = collect_batch(
-        game, agent, opponent, compression_list,
-        layer_13, batch_size=128
-    )
+        
+        if i % 10 == 0:
+            print("Decisions collected:", len(batch))
+            print("Win rate:", win_rate)
 
-    print("Decisions collected:", len(batch))
-    print("Win rate:", win_rate)
+        train_batch(model, optimizer, batch)
+
+
+
 
 
 
