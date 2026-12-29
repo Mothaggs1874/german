@@ -92,7 +92,7 @@ def compress_mask_list(bits: int) -> list[int]:
     return solutions
 
 
-def generate_shape_compression(n: int) -> dict[tuple[int, int, int, int], int]ct:
+def generate_shape_compression(n: int) -> dict[tuple[int, int, int, int], int]:
     compression = {}
     target = 2 * n
 
