@@ -148,7 +148,7 @@ class NeuralNetworkAgent(Agent):
     
 
     def who_am_I(self):
-        "neural network"
+        return "neural network"
 
 
 class SmartAgent(Agent):

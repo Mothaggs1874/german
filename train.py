@@ -63,12 +63,14 @@ def train_batch(model, optimizer, batch):
     optimizer.step()
 
 
-def evaluate_model_vs_agents(agent, game, compression_list, layer_13, games=100, seed=None):
+def evaluate_model_vs_agents(agent, compression_list, layer_13, games=100, seed=None):
     opponents = get_opponents()
     win_percent = []
     previous_mode = agent.training
     agent.training = False
-    if not seed: seed = randint(0, 1000)
+    if seed is None: seed = randint(0, 1000)
+
+    game = Game(seed)
 
     for opponent in opponents:
         w = 0
@@ -96,10 +98,12 @@ def evaluate_model_vs_agents(agent, game, compression_list, layer_13, games=100,
     return win_percent
 
 
-def evaluate_agent(agent, game, compression_list, layer_13, games=100, seed=None):
+def evaluate_agent(agent, compression_list, layer_13, games=100, seed=None):
     opponents = get_opponents()
     win_percent = []
-    if not seed: seed = randint(0, 1000)
+    if seed is None: seed = randint(0, 1000)
+
+    game = Game(seed)
 
     for opponent in opponents:
         w = 0
@@ -126,11 +130,60 @@ def evaluate_agent(agent, game, compression_list, layer_13, games=100, seed=None
     return win_percent
 
 
+def collect_self_play_batch(game, agent, opponent, compression_list, layer_13, batch_size):
+    batch = []
+
+    for i in range(batch_size):
+        agent.clear_history()
+        opponent.clear_history()
+
+        game.play_first_phase(agent, opponent, debug=True)
+
+        observation = game.get_observation(0)
+        tricks = wins_phase_2(
+            observation, compression_list, layer_13
+        )
+
+        reward = 1 if tricks >= 7 else -1
+
+        for move, input_vector, legal in agent.history:
+            batch.append((move, input_vector, legal, reward))
+
+        for move, input_vector, legal in opponent.history:
+            batch.append((move, input_vector, legal, -reward))
+
+    return batch
+
+
+def save_checkpoint(model, optimizer, iteration, filename):
+    torch.save({
+        "model": model.state_dict(),
+        "optimizer": optimizer.state_dict(),
+        "iteration": iteration
+    }, filename)
+
+
+def load_checkpoint(model, filename, optimizer=None):
+    checkpoint = torch.load(
+        filename,
+        map_location="cpu",
+        weights_only=True
+    )
+
+    model.load_state_dict(checkpoint["model"])
+
+    if optimizer is not None:
+        optimizer.load_state_dict(checkpoint["optimizer"])
+
+    return checkpoint["iteration"]
+
+
 if __name__ == "__main__":
     torch.set_num_threads(1)
 
     model = NeuralNetwork()
     agent = NeuralNetworkAgent(model, training=True)
+    opponent_self = NeuralNetworkAgent(model, training=True)
     optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
     opponent = SmartAgent()
     game = Game()
@@ -138,6 +191,7 @@ if __name__ == "__main__":
     compression_list = compress_mask_list(13)
     layer_13 = np.memmap("layer_13.bin", dtype=np.uint8, mode="r")
 
+    evaluate_model_vs_agents(agent, compression_list, layer_13, games=1000, seed=12)
     print("training starts")
     for i in range(10):
         batch, win_rate = collect_batch(
@@ -146,14 +200,23 @@ if __name__ == "__main__":
         )
 
         
-        if (i + 1) % 10 == 0:
+        if (i + 1) % 100 == 0:
             print("Decisions collected:", len(batch))
             print("Win rate:", win_rate)
 
         train_batch(model, optimizer, batch)
 
-    evaluate_model_vs_agents(agent, game, compression_list, layer_13, 100)
-    evaluate_agent(opponent, game, compression_list, layer_13, games=1000)
+    evaluate_model_vs_agents(agent, compression_list, layer_13, games=1000, seed=12)
+    for i in range(10):
+        batch = collect_self_play_batch(
+            game, agent, opponent_self,
+            compression_list, layer_13, batch_size=128
+        )
+
+        train_batch(model, optimizer, batch)
+
+    evaluate_model_vs_agents(agent, compression_list, layer_13, games=1000, seed=12)
+    evaluate_agent(opponent, compression_list, layer_13, games=1000)
     
 
 
