@@ -189,25 +189,34 @@ if __name__ == "__main__":
     game = Game()
 
     compression_list = compress_mask_list(13)
-    layer_13 = np.memmap("layer_13.bin", dtype=np.uint8, mode="r")
+    layer_13 = np.memmap("layers/layer_13.bin", dtype=np.uint8, mode="r")
 
     evaluate_model_vs_agents(agent, compression_list, layer_13, games=1000, seed=12)
     print("training starts")
-    for i in range(10):
+
+
+    for i in range(1000):
         batch, win_rate = collect_batch(
             game, agent, opponent, compression_list,
             layer_13, batch_size=128
         )
 
-        
+        train_batch(model, optimizer, batch)
+
         if (i + 1) % 100 == 0:
             print("Decisions collected:", len(batch))
             print("Win rate:", win_rate)
+            print(i + 1)
+            evaluate_model_vs_agents(agent, compression_list, layer_13, games=1000, seed=12)
+            save_checkpoint(
+                model, optimizer, i + 1,
+                f"models/first_test_smart{i + 1}.pt"
+            )
 
-        train_batch(model, optimizer, batch)
-
+    print("training against smart complete")
     evaluate_model_vs_agents(agent, compression_list, layer_13, games=1000, seed=12)
-    for i in range(10):
+
+    for i in range(1000):
         batch = collect_self_play_batch(
             game, agent, opponent_self,
             compression_list, layer_13, batch_size=128
@@ -215,8 +224,16 @@ if __name__ == "__main__":
 
         train_batch(model, optimizer, batch)
 
+        if (i + 1) % 100 == 0:
+            print(i + 1)
+            evaluate_model_vs_agents(agent, compression_list, layer_13, games=1000, seed=12)
+            save_checkpoint(
+                model, optimizer, i + 1,
+                f"models/first_test_self_play{i + 1}.pt"
+            )
+
+    print("self play done")
     evaluate_model_vs_agents(agent, compression_list, layer_13, games=1000, seed=12)
-    evaluate_agent(opponent, compression_list, layer_13, games=1000)
     
 
 

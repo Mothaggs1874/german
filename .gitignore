@@ -3,3 +3,6 @@ __pycache__/
 layer_*.bin
 minimax
 minimax_optimised
+results/
+models/
+layers/
