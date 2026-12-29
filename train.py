@@ -4,11 +4,11 @@ import numpy as np
 from game import Game
 from agents import * # could change later
 from network import NeuralNetwork
-from phase2_table import compress_mask_list, wins_phase_2
+from phase2_table import compress_mask_list, wins_phase_2, generate_shape_compression
 from random import randint
 
 
-def collect_batch(game, agent, opponent, compression_list, layer_13, batch_size):
+def collect_batch(game, agent, opponent, shape_compression, compression_list, layer_13, batch_size):
 
     batch = []
     wins = 0
@@ -20,14 +20,14 @@ def collect_batch(game, agent, opponent, compression_list, layer_13, batch_size)
         player = i % 2
 
         if player == 0:
-            game.play_first_phase(agent, opponent, debug=True)
+            game.play_first_phase(agent, opponent, debug=False)
         else:
-            game.play_first_phase(opponent, agent, debug=True)
+            game.play_first_phase(opponent, agent, debug=False)
 
         observation = game.get_observation(player)
 
         tricks = wins_phase_2(
-            observation, compression_list, layer_13
+            observation, shape_compression, compression_list, layer_13
         )
 
         reward = 1 if tricks >= 7 else -1
@@ -63,7 +63,7 @@ def train_batch(model, optimizer, batch):
     optimizer.step()
 
 
-def evaluate_model_vs_agents(agent, compression_list, layer_13, games=100, seed=None):
+def evaluate_model_vs_agents(agent, shape_compression, compression_list, layer_13, games=100, seed=None):
     opponents = get_opponents()
     win_percent = []
     previous_mode = agent.training
@@ -77,13 +77,13 @@ def evaluate_model_vs_agents(agent, compression_list, layer_13, games=100, seed=
         game.seed_(seed)
         for i in range(games):
             if i % 2:
-                game.play_first_phase(agent, opponent, debug=True)
+                game.play_first_phase(agent, opponent, debug=False)
             else:
-                game.play_first_phase(opponent, agent, debug=True)
+                game.play_first_phase(opponent, agent, debug=False)
 
             observation = game.get_observation(0) if i % 2 else game.get_observation(1)
 
-            tricks = wins_phase_2(observation, compression_list, layer_13)
+            tricks = wins_phase_2(observation, shape_compression, compression_list, layer_13)
 
             if tricks >= 7: w += 1
 
@@ -98,7 +98,7 @@ def evaluate_model_vs_agents(agent, compression_list, layer_13, games=100, seed=
     return win_percent
 
 
-def evaluate_agent(agent, compression_list, layer_13, games=100, seed=None):
+def evaluate_agent(agent, shape_compression, compression_list, layer_13, games=100, seed=None):
     opponents = get_opponents()
     win_percent = []
     if seed is None: seed = randint(0, 1000)
@@ -110,13 +110,13 @@ def evaluate_agent(agent, compression_list, layer_13, games=100, seed=None):
         game.seed_(seed)
         for i in range(games):
             if i % 2:
-                game.play_first_phase(agent, opponent, debug=True)
+                game.play_first_phase(agent, opponent, debug=False)
             else:
-                game.play_first_phase(opponent, agent, debug=True)
+                game.play_first_phase(opponent, agent, debug=False)
 
             observation = game.get_observation(0) if i % 2 else game.get_observation(1)
 
-            tricks = wins_phase_2(observation, compression_list, layer_13)
+            tricks = wins_phase_2(observation, shape_compression, compression_list, layer_13)
 
             if tricks >= 7: w += 1
 
@@ -130,18 +130,18 @@ def evaluate_agent(agent, compression_list, layer_13, games=100, seed=None):
     return win_percent
 
 
-def collect_self_play_batch(game, agent, opponent, compression_list, layer_13, batch_size):
+def collect_self_play_batch(game, agent, opponent, shape_compression, compression_list, layer_13, batch_size):
     batch = []
 
     for i in range(batch_size):
         agent.clear_history()
         opponent.clear_history()
 
-        game.play_first_phase(agent, opponent, debug=True)
+        game.play_first_phase(agent, opponent, debug=False)
 
         observation = game.get_observation(0)
         tricks = wins_phase_2(
-            observation, compression_list, layer_13
+            observation, shape_compression, compression_list, layer_13
         )
 
         reward = 1 if tricks >= 7 else -1
@@ -189,16 +189,17 @@ if __name__ == "__main__":
     game = Game()
 
     compression_list = compress_mask_list(13)
+    shape_compression = generate_shape_compression(13)
     layer_13 = np.memmap("layers/layer_13.bin", dtype=np.uint8, mode="r")
 
-    evaluate_model_vs_agents(agent, compression_list, layer_13, games=1000, seed=12)
+    evaluate_model_vs_agents(agent, shape_compression, compression_list, layer_13, games=1000, seed=12)
     print("training starts")
 
 
     for i in range(1000):
         batch, win_rate = collect_batch(
-            game, agent, opponent, compression_list,
-            layer_13, batch_size=128
+            game, agent, opponent, shape_compression, 
+            compression_list, layer_13, batch_size=128
         )
 
         train_batch(model, optimizer, batch)
@@ -207,18 +208,18 @@ if __name__ == "__main__":
             print("Decisions collected:", len(batch))
             print("Win rate:", win_rate)
             print(i + 1)
-            evaluate_model_vs_agents(agent, compression_list, layer_13, games=1000, seed=12)
+            evaluate_model_vs_agents(agent, shape_compression, compression_list, layer_13, games=1000, seed=12)
             save_checkpoint(
                 model, optimizer, i + 1,
                 f"models/first_test_smart{i + 1}.pt"
             )
 
     print("training against smart complete")
-    evaluate_model_vs_agents(agent, compression_list, layer_13, games=1000, seed=12)
+    evaluate_model_vs_agents(agent, shape_compression, compression_list, layer_13, games=1000, seed=12)
 
     for i in range(1000):
         batch = collect_self_play_batch(
-            game, agent, opponent_self,
+            game, agent, opponent_self, shape_compression,
             compression_list, layer_13, batch_size=128
         )
 
@@ -226,14 +227,14 @@ if __name__ == "__main__":
 
         if (i + 1) % 100 == 0:
             print(i + 1)
-            evaluate_model_vs_agents(agent, compression_list, layer_13, games=1000, seed=12)
+            evaluate_model_vs_agents(agent, shape_compression, compression_list, layer_13, games=1000, seed=12)
             save_checkpoint(
                 model, optimizer, i + 1,
                 f"models/first_test_self_play{i + 1}.pt"
             )
 
     print("self play done")
-    evaluate_model_vs_agents(agent, compression_list, layer_13, games=1000, seed=12)
+    evaluate_model_vs_agents(agent, shape_compression, compression_list, layer_13, games=1000, seed=12)
     
 
 

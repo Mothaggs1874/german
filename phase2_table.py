@@ -65,6 +65,7 @@ def observation_to_state(observation: Observation) -> tuple[tuple[int, int, int,
 
 
 def compress_shape(shape: tuple[int, int, int, int]) -> int:
+    ## this may be useless now
     target = sum(shape)
     solutions = 0
 
@@ -89,9 +90,25 @@ def compress_mask_list(bits: int) -> list[int]:
             found += 1
 
     return solutions
+
+
+def generate_shape_compression(n: int) -> dict[tuple[int, int, int, int], int]ct:
+    compression = {}
+    target = 2 * n
+
+    for a in range(14):
+        for b in range(14):
+            for c in range(b + 1):
+                d = target - a - b - c
+
+                if 0 <= d <= c:
+                    compression[(a, b, c, d)] = len(compression)
+
+    return compression
                 
 
-def wins_phase_2(observation: Observation, compression_list: np.ndarray, layer_13: np.memmap) -> int:
+def wins_phase_2(observation: Observation, shape_compression: dict[tuple[int, int, int, int], int], 
+                    compression_list: np.ndarray, layer_13: np.memmap) -> int:
     # compression_list will have to be called in trainer so it can stay in ram
     # also use numpy array to save ram.
     #can maybe generalize function in the future
@@ -100,7 +117,7 @@ def wins_phase_2(observation: Observation, compression_list: np.ndarray, layer_1
     shape, mask = observation_to_state(observation)
 
     index = (
-        compress_shape(shape) * comb(26, 13)
+        shape_compression[shape] * comb(26, 13)
         + int(compression_list[mask])
     )
 

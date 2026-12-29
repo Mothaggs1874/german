@@ -118,6 +118,8 @@ class NeuralNetworkAgent(Agent):
 
     def evaluate_phase_move(self, input_vector: torch.Tensor, legal: list[int]) -> int:
         # this one is move when not in training
+        # although the deterministic approach may be bad
+
         with torch.no_grad():
             logits = self.model(input_vector)
             masked_logits = self.model.mask_logits(logits, legal)
@@ -138,6 +140,9 @@ class NeuralNetworkAgent(Agent):
         
 
     def move(self, observation: Observation, legal: list[int]) -> int:
+        #makes forced moves quicker but also makes rewarding better
+        if len(legal) == 1: return legal[0]
+        
         input_vector = torch.tensor(observation_to_vector(observation), dtype=torch.float32)
         if self.training: return self.training_phase_move(input_vector, legal)
         return self.evaluate_phase_move(input_vector, legal)
