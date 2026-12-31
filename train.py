@@ -6,6 +6,7 @@ from agents import * # could change later
 from network import NeuralNetwork
 from phase2_table import compress_mask_list, wins_phase_2, generate_shape_compression
 from random import randint
+from time import perf_counter
 
 
 def collect_batch(game, agent, opponent, shape_compression, compression_list, layer_13, batch_size):
@@ -195,8 +196,10 @@ if __name__ == "__main__":
     evaluate_model_vs_agents(agent, shape_compression, compression_list, layer_13, games=1000, seed=12)
     print("training starts")
 
+    start = perf_counter()
 
-    for i in range(1000):
+
+    for i in range(10):
         batch, win_rate = collect_batch(
             game, agent, opponent, shape_compression, 
             compression_list, layer_13, batch_size=128
@@ -214,10 +217,11 @@ if __name__ == "__main__":
                 f"models/first_test_smart{i + 1}.pt"
             )
 
+    collected = perf_counter()
     print("training against smart complete")
     evaluate_model_vs_agents(agent, shape_compression, compression_list, layer_13, games=1000, seed=12)
 
-    for i in range(1000):
+    for i in range(10):
         batch = collect_self_play_batch(
             game, agent, opponent_self, shape_compression,
             compression_list, layer_13, batch_size=128
@@ -233,6 +237,10 @@ if __name__ == "__main__":
                 f"models/first_test_self_play{i + 1}.pt"
             )
 
+    finished = perf_counter()
+
+    print("Collection:", collected - start)
+    print("Training:", finished - collected)
     print("self play done")
     evaluate_model_vs_agents(agent, shape_compression, compression_list, layer_13, games=1000, seed=12)
     
