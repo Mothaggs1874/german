@@ -196,16 +196,24 @@ if __name__ == "__main__":
     evaluate_model_vs_agents(agent, shape_compression, compression_list, layer_13, games=1000, seed=12)
     print("training starts")
 
-    start = perf_counter()
+    collection_time = 0.0
+    training_time = 0.0
 
 
-    for i in range(10):
+    for i in range(1000):
+        start = perf_counter() 
+
         batch, win_rate = collect_batch(
             game, agent, opponent, shape_compression, 
             compression_list, layer_13, batch_size=128
         )
 
+        collection_time += perf_counter() - start
+        start = perf_counter()
+
         train_batch(model, optimizer, batch)
+
+        training_time += perf_counter() - start
 
         if (i + 1) % 100 == 0:
             print("Decisions collected:", len(batch))
@@ -214,34 +222,39 @@ if __name__ == "__main__":
             evaluate_model_vs_agents(agent, shape_compression, compression_list, layer_13, games=1000, seed=12)
             save_checkpoint(
                 model, optimizer, i + 1,
-                f"models/first_test_smart{i + 1}.pt"
+                f"models/second_test_smart{i + 1}.pt"
             )
 
-    collected = perf_counter()
     print("training against smart complete")
     evaluate_model_vs_agents(agent, shape_compression, compression_list, layer_13, games=1000, seed=12)
 
-    for i in range(10):
+    for i in range(1000):
+        start = perf_counter()
+
         batch = collect_self_play_batch(
             game, agent, opponent_self, shape_compression,
             compression_list, layer_13, batch_size=128
         )
 
+        collection_time += perf_counter() - start
+        start = perf_counter()
+
         train_batch(model, optimizer, batch)
+
+        training_time += perf_counter() - start
 
         if (i + 1) % 100 == 0:
             print(i + 1)
             evaluate_model_vs_agents(agent, shape_compression, compression_list, layer_13, games=1000, seed=12)
             save_checkpoint(
                 model, optimizer, i + 1,
-                f"models/first_test_self_play{i + 1}.pt"
+                f"models/second_test_self_play{i + 1}.pt"
             )
 
-    finished = perf_counter()
 
-    print("Collection:", collected - start)
-    print("Training:", finished - collected)
     print("self play done")
+    print("Collection:", collection_time)
+    print("Training:", training_time)
     evaluate_model_vs_agents(agent, shape_compression, compression_list, layer_13, games=1000, seed=12)
     
 

@@ -131,19 +131,19 @@ class NeuralNetworkAgent(Agent):
             # temperature = 1, normal sampling.
             # higher temperature, more uniform
 
-            # temperature = 0.8
-            # distribution = torch.distributions.Categorical(logits=masked_logits / temperature)
-            # move = distribution.sample().item()
+            temperature = 0.6
+            distribution = torch.distributions.Categorical(logits=masked_logits / temperature)
+            move = distribution.sample().item()
 
             # threshold sampling
             # if one dominates then pick that
             # if multiple are competing sample from them only
 
-            probs = torch.softmax(masked_logits, dim=-1)
+            # probs = torch.softmax(masked_logits, dim=-1)
 
-            threshold = 0.75 * probs.max()
-            probs[probs < threshold] = 0
-            move = torch.multinomial(probs, 1).item()
+            # threshold = 0.75 * probs.max()
+            # probs[probs < threshold] = 0
+            # move = torch.multinomial(probs, 1).item()
 
             # move = torch.multinomial(probs, 1).item()
 
