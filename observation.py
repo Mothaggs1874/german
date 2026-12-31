@@ -36,8 +36,7 @@ def observation_to_vector(observation: Observation) -> list[float]:
         vector[52 + card] = 1
 
     # Known opponent cards: indices 104-155
-    for card, winner in zip(observation.seen_cards,
-                            observation.round_winners):
+    for card, winner in zip(observation.seen_cards, observation.round_winners):
         if winner != observation.player:
             vector[104 + card] = 1
 
@@ -57,6 +56,32 @@ def observation_to_vector(observation: Observation) -> list[float]:
     vector[260 + observation.trump_suit] = 1
 
     # Tricks played: index 264
-    vector[264] = observation.tricks_played 
+    vector[264] = observation.tricks_played
+
+    # History: indices 265-953
+    vector.extend([0] * (13 * 53))
+
+    leader = 0
+
+    for i, (seen_card, own_card, opponent_card, winner) in enumerate(zip(
+        observation.seen_cards,
+        observation.player_history,
+        observation.other_player_history,
+        observation.round_winners
+    )):
+        offset = 265 + i * 53
+
+        # Did we lead and did we win?
+        vector[offset] = int(leader == observation.player)
+        vector[offset + 1] = int(winner == observation.player)
+
+        # Encode each card using 4 suit and 13 rank inputs
+        for j, card in enumerate((seen_card, own_card, opponent_card)):
+            start = offset + 2 + j * 17
+
+            vector[start + card // 13] = 1
+            vector[start + 4 + card % 13] = 1
+
+        leader = winner 
 
     return vector

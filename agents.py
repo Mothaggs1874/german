@@ -123,7 +123,30 @@ class NeuralNetworkAgent(Agent):
         with torch.no_grad():
             logits = self.model(input_vector)
             masked_logits = self.model.mask_logits(logits, legal)
-            move = torch.argmax(masked_logits).item()
+
+            # deterministic
+            # move = torch.argmax(masked_logits).item()
+
+            # temperature sampling
+            # temperature = 1, normal sampling.
+            # higher temperature, more uniform
+
+            # temperature = 0.8
+            # distribution = torch.distributions.Categorical(logits=masked_logits / temperature)
+            # move = distribution.sample().item()
+
+            # threshold sampling
+            # if one dominates then pick that
+            # if multiple are competing sample from them only
+
+            probs = torch.softmax(masked_logits, dim=-1)
+
+            threshold = 0.75 * probs.max()
+            probs[probs < threshold] = 0
+            move = torch.multinomial(probs, 1).item()
+
+            # move = torch.multinomial(probs, 1).item()
+
 
         return move
 
